@@ -73,9 +73,11 @@ services:
       - MAX_HISTORY_TURNS=${MAX_HISTORY_TURNS:-12}
       - ALLOWED_USER_IDS=${ALLOWED_USER_IDS:-}
       # Reasoning convention: "nemotron3" (chat_template_kwargs) | "directive"
-      # (49B "detailed thinking on/off") | "none".
+      # (49B "detailed thinking on/off") | "inkling" (reasoning_effort) | "none".
       - REASONING_STYLE=${REASONING_STYLE:-nemotron3}
       - REASONING_BUDGET=${REASONING_BUDGET:-}
+      # Inkling 2 effort used when /think is on (REASONING_STYLE=inkling).
+      - REASONING_EFFORT=${REASONING_EFFORT:-high}
       - TEMPERATURE=${TEMPERATURE:-1.0}
       - TOP_P=${TOP_P:-0.95}
       - MAX_TOKENS=${MAX_TOKENS:-2048}

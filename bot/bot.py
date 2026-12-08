@@ -47,8 +47,12 @@ MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "2048"))
 #                 the visible content is already clean.
 #   "directive" — Llama-Nemotron Super 49B: toggle via a "detailed thinking on/off"
 #                 system phrase; reasoning is wrapped in <think>…</think> in content.
+#   "inkling"   — Inkling 2: chat_template_kwargs.reasoning_effort, "none" when
+#                 off and REASONING_EFFORT when on; reasoning_content like nemotron3.
 #   "none"      — model has no reasoning control; /think becomes a no-op.
 REASONING_STYLE = os.environ.get("REASONING_STYLE", "nemotron3").lower()
+# Inkling 2 effort when /think is on: minimal, low, medium, high, xhigh or max.
+REASONING_EFFORT = os.environ.get("REASONING_EFFORT", "").strip() or "high"
 # Optional cap on reasoning length for nemotron3 (256–16384). Empty = model default.
 _budget = os.environ.get("REASONING_BUDGET", "").strip()
 REASONING_BUDGET = int(_budget) if _budget else None
@@ -83,6 +87,10 @@ def build_request_kwargs(reasoning: bool, system: str):
         extra_body["chat_template_kwargs"] = kwargs
         if reasoning and REASONING_BUDGET:
             extra_body["reasoning_budget"] = REASONING_BUDGET
+    elif REASONING_STYLE == "inkling":
+        # Always explicit: the server's default effort applies to other clients.
+        effort = REASONING_EFFORT if reasoning else "none"
+        extra_body["chat_template_kwargs"] = {"reasoning_effort": effort}
     # "none": leave system unchanged and send no extra_body.
     return system, extra_body
 

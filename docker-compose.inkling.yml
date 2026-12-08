@@ -1,0 +1,67 @@
+# Used automatically by compose-model with inkling-2-mini-hermes.env.
+# Requires Docker Compose >=2.24.4 for !override. Reuse the nim service name,
+# network address and loopback port so existing clients keep their endpoint.
+#
+# One server exposes two model IDs:
+#   thinkingmachines/Inkling-2-Mini  the base model (used by the Telegram bot)
+#   inkling-2-mini-hermes            the base plus the Hermes Agent LoRA
+# The DSpark speculator ships in the base checkpoint. vLLM drafts with it for
+# both IDs; the drafter never applies the LoRA, so it only affects acceptance.
+services:
+  nim:
+    image: telegram-nemotron-inkling:2026-12-07
+    build:
+      context: ./inference/inkling
+      args:
+        LORA_REVISION: ${INKLING_LORA_REVISION:?Use model-presets/inkling-2-mini-hermes.env}
+    environment: !override
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /opt/inkling/cache/huggingface
+    volumes: !override
+      - inkling-cache:/opt/inkling/cache
+    shm_size: 16gb
+    command:
+      - thinkingmachines/Inkling-2-Mini
+      - --revision
+      - ${INKLING_MODEL_REVISION:?Use model-presets/inkling-2-mini-hermes.env}
+      - --tokenizer-revision
+      - ${INKLING_MODEL_REVISION:?Use model-presets/inkling-2-mini-hermes.env}
+      - --served-model-name
+      - thinkingmachines/Inkling-2-Mini
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --tensor-parallel-size
+      - "1"
+      # The vLLM recipe caps DGX Spark at 262144; 131072 matches Hermes' setting.
+      - --max-model-len
+      - ${INKLING_MAX_MODEL_LEN:-131072}
+      - --max-num-seqs
+      - "4"
+      # Unified memory: leave headroom for the OS and the other containers.
+      - --gpu-memory-utilization
+      - ${INKLING_GPU_MEMORY_UTILIZATION:-0.5}
+      - --reasoning-parser
+      - inkling
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - inkling
+      - --speculative-config
+      - '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'
+      - --enable-lora
+      - --max-loras
+      - "1"
+      - --max-lora-rank
+      - "16"
+      - --lora-modules
+      - inkling-2-mini-hermes=/opt/inkling/lora
+      # The chat template otherwise defaults to reasoning effort 0.9. The LoRA
+      # was evaluated with "none"; the bot sends its own value per request.
+      - --default-chat-template-kwargs
+      - '{"reasoning_effort":"none"}'
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+
+volumes:
+  inkling-cache:

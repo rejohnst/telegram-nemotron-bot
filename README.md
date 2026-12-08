@@ -9,6 +9,11 @@ versioned presets also cover other NVIDIA-verified single-Spark models. See
 available. It uses the same client endpoints; see [`BOLT.md`](./BOLT.md) for the
 required build, Spark validation, and rollback instructions.
 
+**Inkling 2 Mini + Hermes Agent LoRA:** a vLLM-backed preset serves Thinking
+Machines' Inkling 2 Mini with its bundled DSpark speculator, plus AtomicChat's
+community Hermes Agent LoRA as a second model ID for Hermes. See
+[`INKLING.md`](./INKLING.md) for the adapter conversion, validation, and rollback.
+
 ## Why this design
 - **No LAN-facing inference port.** The bot connects *outbound* to Telegram
   (long-polling) and to NIM on the internal Docker network. NIM is also bound to
