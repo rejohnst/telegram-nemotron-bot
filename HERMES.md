@@ -275,6 +275,11 @@ and 4 GiB. Run it as its own Compose project outside this repository.
    one-shot setup job and keeps its own policy. `unless-stopped` brings the
    services back after a reboot unless you stopped them yourself.
 
+   `foundationdb-init` exits 0 with `Database created` on the first start.
+   Any later `docker compose up` may re-run it, and it then exits 1 with
+   `ERROR: Database already exists!`. That is expected: the database from the
+   first run is kept, and the other services are unaffected.
+
 4. Build and start it, then check a scrape. The first build takes a while.
    v2.11.162 has no `/health/readiness` route (404); the root returns 200:
 
