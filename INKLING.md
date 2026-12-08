@@ -1,9 +1,11 @@
 # Inkling 2 Mini + Hermes Agent LoRA + DSpark on DGX Spark
 
-Configuration checked on 2026-12-07. The image, CUDA access and vLLM's LoRA
-support were checked on the target Spark, but this preset has **not yet served
-a request there**. Validate startup, chat, `/think`, the adapter and tool calls
-before replacing a working deployment permanently.
+Configuration checked on 2026-12-07 and first served on the target Spark on
+2026-12-08. Checked there: the image build and adapter conversion, startup with
+every flag, both model IDs, chat on each, the adapter changing temperature-0
+output, and the reasoning-effort default. Still to check before replacing a
+working deployment permanently: Telegram replies and `/think`, Hermes tool
+calls, DSpark acceptance, and memory use under a long response.
 
 ## What runs
 
@@ -58,8 +60,11 @@ for the base ID. The recipe's 7 draft tokens are used for both.
 Inkling 2 sets reasoning with `chat_template_kwargs.reasoning_effort`: `none`,
 `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or a number from 0 to 0.99.
 Without it, the chat template uses 0.9. The server sets the default to `none`,
-which is how the adapter was evaluated, so Hermes and Open WebUI do not reason
-unless they ask to. The bot sends its own value with every request
+which is how the adapter was evaluated. `none` is effort level 0, not reasoning
+switched off: the model still writes a short reasoning pass, returned
+separately in `reasoning_content`. On the Spark, one short question used 83
+reasoning tokens at `none` (and with no setting) against 257 at `high`. The bot
+sends its own value with every request
 (`REASONING_STYLE=inkling`): `none`, or `REASONING_EFFORT` (default `high`) when
 `/think` is on. `REASONING_BUDGET` does not apply to Inkling.
 
@@ -67,7 +72,13 @@ unless they ask to. The bot sends its own value with every request
 
 The server uses 131,072 context tokens (the recipe allows 262,144 on Spark), up
 to 4 concurrent sequences and a GPU memory utilization ceiling of 0.5, leaving
-unified-memory headroom for the OS and other containers. Override in `.env`
+unified-memory headroom for the OS and other containers. On the Spark the model
+and speculator took 19.04 GiB and the KV cache held 532,950 tokens: 4.07 full
+131,072-token requests, so all four sequences fit. With
+`INKLING_MAX_MODEL_LEN=524288` and `INKLING_GPU_MEMORY_UTILIZATION=0.6`, the KV
+cache took 48.25 GiB and held 1,128,871 tokens: 2.15 full 524,288-token
+requests. vLLM's token figure is not linear in memory for this model, so read
+it from the `GPU KV cache size` startup line rather than scaling. Override in `.env`
 with `INKLING_MAX_MODEL_LEN` and `INKLING_GPU_MEMORY_UTILIZATION`; match
 Hermes' context length if you change the cap. NIM and Bolt variables are not
 forwarded. No `--trust-remote-code` is needed: vLLM implements Inkling 2
