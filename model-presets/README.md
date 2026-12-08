@@ -5,6 +5,10 @@ Bolt uses a separate vLLM runtime selected automatically by the wrapper:
 [`BOLT.md`](../BOLT.md) for deployment, validation, and rollback. It requires
 Compose 2.24.4+ and a local image build; it is not a NIM model/profile swap.
 
+Inkling 2 Mini with the Hermes Agent LoRA and DSpark works the same way:
+`./compose-model model-presets/inkling-2-mini-hermes.env ...` selects its vLLM
+runtime. Read [`INKLING.md`](../INKLING.md) first.
+
 Each file contains only model-specific settings. Keep credentials and personal bot
 settings in the root `.env`, then layer one preset after it:
 
