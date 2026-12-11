@@ -3,9 +3,11 @@
 Configuration checked on 2026-12-07 and first served on the target Spark on
 2026-12-08. Checked there: the image build and adapter conversion, startup with
 every flag, both model IDs, chat on each, the adapter changing temperature-0
-output, and the reasoning-effort default. Still to check before replacing a
-working deployment permanently: Telegram replies and `/think`, Hermes tool
-calls, DSpark acceptance, and memory use under a long response.
+output, the reasoning-effort default, DSpark acceptance, and Hermes tool calls
+(a web search and page fetch through `inkling-2-mini-hermes` and the `inkling`
+tool-call parser). Still to check before replacing a working deployment
+permanently: Telegram replies and `/think`, and memory use under a long
+response.
 
 ## What runs
 
