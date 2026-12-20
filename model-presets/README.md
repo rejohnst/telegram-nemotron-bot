@@ -9,6 +9,9 @@ Inkling 2 Mini with the Hermes Agent LoRA and DSpark works the same way:
 `./compose-model model-presets/inkling-2-mini-hermes.env ...` selects its vLLM
 runtime. Read [`INKLING.md`](../INKLING.md) first.
 
+So does Mistral 5 Nano: `./compose-model model-presets/mistral-5-nano.env ...`.
+Read [`MISTRAL5.md`](../MISTRAL5.md) first.
+
 Each file contains only model-specific settings. Keep credentials and personal bot
 settings in the root `.env`, then layer one preset after it:
 

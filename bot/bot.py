@@ -49,10 +49,14 @@ MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "2048"))
 #                 system phrase; reasoning is wrapped in <think>…</think> in content.
 #   "inkling"   — Inkling 2: chat_template_kwargs.reasoning_effort, "none" when
 #                 off and REASONING_EFFORT when on; reasoning_content like nemotron3.
+#   "mistral"   — Mistral 5: top-level reasoning_effort. Reasoning cannot be turned
+#                 off, so /think off sends "low" and on sends REASONING_EFFORT.
 #   "none"      — model has no reasoning control; /think becomes a no-op.
 REASONING_STYLE = os.environ.get("REASONING_STYLE", "nemotron3").lower()
-# Inkling 2 effort when /think is on: minimal, low, medium, high, xhigh or max.
+# Effort when /think is on. Inkling 2: minimal, low, medium, high, xhigh or max.
+# Mistral 5: low, high or max only.
 REASONING_EFFORT = os.environ.get("REASONING_EFFORT", "").strip() or "high"
+MISTRAL_EFFORTS = ("low", "high", "max")
 # Optional cap on reasoning length for nemotron3 (256–16384). Empty = model default.
 _budget = os.environ.get("REASONING_BUDGET", "").strip()
 REASONING_BUDGET = int(_budget) if _budget else None
@@ -65,6 +69,9 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s | %(message)s", level=logging.INFO
 )
 log = logging.getLogger("nemotron-bot")
+if REASONING_STYLE == "mistral" and REASONING_EFFORT not in MISTRAL_EFFORTS:
+    log.warning("REASONING_EFFORT=%s is not one of %s; using high",
+                REASONING_EFFORT, ", ".join(MISTRAL_EFFORTS))
 
 client = AsyncOpenAI(base_url=OPENAI_BASE_URL, api_key=OPENAI_API_KEY)
 
@@ -91,6 +98,10 @@ def build_request_kwargs(reasoning: bool, system: str):
         # Always explicit: the server's default effort applies to other clients.
         effort = REASONING_EFFORT if reasoning else "none"
         extra_body["chat_template_kwargs"] = {"reasoning_effort": effort}
+    elif REASONING_STYLE == "mistral":
+        # The server rejects other values (and chat_template_kwargs) with HTTP 400.
+        effort = REASONING_EFFORT if REASONING_EFFORT in MISTRAL_EFFORTS else "high"
+        extra_body["reasoning_effort"] = effort if reasoning else "low"
     # "none": leave system unchanged and send no extra_body.
     return system, extra_body
 

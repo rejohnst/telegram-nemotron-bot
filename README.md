@@ -14,6 +14,11 @@ Machines' Inkling 2 Mini with its bundled DSpark speculator, plus AtomicChat's
 community Hermes Agent LoRA as a second model ID for Hermes. See
 [`INKLING.md`](./INKLING.md) for the adapter conversion, validation, and rollback.
 
+**Mistral 5 Nano (preview):** a vLLM-backed preset serves Mistral's
+NemoChonk-Nano-95B-A7B with a 512K context, built from Mistral's vLLM fork and
+community GB10 (sm_121) patches. See [`MISTRAL5.md`](./MISTRAL5.md) for the
+build, weight variants, validation, and rollback.
+
 ## Why this design
 - **No LAN-facing inference port.** The bot connects *outbound* to Telegram
   (long-polling) and to NIM on the internal Docker network. NIM is also bound to
