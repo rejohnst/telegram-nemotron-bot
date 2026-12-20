@@ -33,6 +33,13 @@ build, weight variants, validation, and rollback.
 - **Always-on.** Both services use `restart: always`.
 
 ## Architecture
+
+![System architecture: Telegram, Open WebUI, Hermes Agent and Firecrawl around the vLLM model server on the DGX Spark](./architecture.svg)
+
+The diagram shows the Inkling 2 Mini preset with the optional Hermes Agent and
+Firecrawl web tools. Other presets replace only the `nim` box; every client keeps
+the same endpoints. In outline:
+
 ```
 Telegram servers ──outbound──► bot (python-telegram-bot)
                                  │  OpenAI-compatible API (internal net)

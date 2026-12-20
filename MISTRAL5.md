@@ -98,6 +98,29 @@ retrieval test. A full 512K prompt therefore takes about five minutes to prefill
   `mistral5-cache` volume; later starts reuse them. Allow about 4 minutes after
   the weights are downloaded.
 
+## Spark validation (20 Dec 2026)
+
+One DGX Spark (GB10, driver 580.178.04), variant E32, the settings in
+`docker-compose.mistral5.yml` (512K context, `--gpu-memory-utilization 0.7`):
+
+| Check | Result |
+|---|---|
+| Kernel routing | Routed experts on `HummingIndexedExperts [w=float4e2m1]`, sparse attention on `MISTRAL_SPARSE_MQA [kv_cache=fp8_ds_mla]`, linear attention on `GDN_ATTN`, vision encoder on `TORCH_SDPA`, lm_head via INT4 W4A16 |
+| Startup (weights cached) | About 3.5 minutes: weights 49 s, MTP head 8 s, profiling, warm-up and CUDA graphs 102 s |
+| Memory | Weights 54.6 GiB; KV cache 26.75 GiB = 4,247,666 tokens, 8.1× concurrency at 524,288 tokens; about 85 GiB reserved in total |
+| Model IDs | `mistral-5-nano` and `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
+| Reasoning | "17*23" answered `391` at both efforts; reasoning returned in `message.reasoning`, 44 characters at `low` and 188 at `high` |
+| Tool calling | One well-formed `get_weather` call with `{"city": "Paris"}` |
+| MTP | Mean acceptance length 2.20–2.62; per-position acceptance 0.70–0.85, 0.30–0.46, 0.20–0.31 |
+| Speed | 1,500 tokens in 28.0 s = 53.7 tok/s single stream, including prefill and first-request warm-up |
+
+The KV pool is about twice what four 512K requests need; `0.6` would leave about
+12 GiB more for the host.
+
+Not yet tested here: the Telegram bot and `/think`, Hermes and its web tools, a
+real long-context prompt (the patch author passed needle tests at 131K and 523K),
+image input, concurrent requests, and memory during a long response.
+
 ## Deploy on DGX Spark
 
 Prerequisites: the existing `.env`, NVIDIA Container Toolkit, Docker Compose
