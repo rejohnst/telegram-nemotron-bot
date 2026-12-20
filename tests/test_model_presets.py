@@ -204,9 +204,12 @@ class ComposeTests(unittest.TestCase):
         config = self.config(MISTRAL5, "docker-compose.mistral5.yml")
         services = config["services"]
         nim = services["nim"]
+        repo = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+        revision = "734979ee6f2e51b194a223139ce58b00f7a6dde2"
         self.assertEqual(nim["environment"], {
             "HF_TOKEN": "", "HF_HOME": "/opt/mistral5/cache/huggingface",
-            "MISTRAL5_VARIANT": "E32"})
+            "MISTRAL5_VARIANT": "E32", "MISTRAL5_MODEL_REPO": repo,
+            "MISTRAL5_MODEL_REVISION": revision})
         self.assertEqual([v["source"] for v in nim["volumes"]], ["mistral5-cache"])
         self.assertEqual(nim["ports"][0]["host_ip"], "127.0.0.1")
         self.assertEqual(len(nim["ports"]), 1)
@@ -216,11 +219,10 @@ class ComposeTests(unittest.TestCase):
 
         args = nim["command"]
         value = lambda flag: args[args.index(flag) + 1]
-        repo = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
-        revision = "734979ee6f2e51b194a223139ce58b00f7a6dde2"
-        self.assertEqual(args[0], repo)
-        self.assertEqual(value("--revision"), revision)
-        self.assertEqual(value("--tokenizer-revision"), revision)
+        # The entrypoint prepends the local snapshot path; the fork needs a directory.
+        self.assertEqual(args[0], "--served-model-name")
+        self.assertNotIn(repo, args[:1])
+        self.assertNotIn("--revision", args)
         names = args.index("--served-model-name")
         self.assertEqual(args[names + 1:names + 3], ["mistral-5-nano", repo])
         for flag in ("--tokenizer-mode", "--config-format", "--load-format",

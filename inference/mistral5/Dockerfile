@@ -18,7 +18,6 @@ ADD --checksum=sha256:580cdc7b90b56f04fa707fa7a9bd03b9415faa99655034de06d788d24a
     /tmp/whl/vllm-0.35.0rc1.dev1031+g5443de9e9-cp311-abi3-manylinux_2_28_aarch64.whl
 COPY constraints.txt /tmp/constraints.txt
 COPY patches/ /opt/mistral5/patches/
-COPY entrypoint.sh /opt/mistral5/entrypoint.sh
 
 # The image's own vLLM and its plugins go; the fork replaces them. The constraints
 # keep pip from touching the image's torch, FlashInfer, Triton and CUDA packages.
@@ -40,7 +39,6 @@ RUN set -eux; \
       python3 -m pip install --no-cache-dir --no-build-isolation -c /tmp/constraints.txt -e .; \
     rm -rf /tmp/whl /tmp/constraints.txt /root/.cache; \
     test -f /opt/nemochonk/vllm/_C_stable_libtorch.abi3.so; \
-    chmod 0755 /opt/mistral5/entrypoint.sh; \
     cd /; \
     python3 -c "import vllm; print('vllm', vllm.__version__, vllm.__file__); assert vllm.__file__.startswith('/opt/nemochonk/')"
 
@@ -56,4 +54,6 @@ ENV VLLM_PLUGINS="" \
     TORCHINDUCTOR_CACHE_DIR=/opt/mistral5/cache/inductor \
     CUDA_CACHE_PATH=/opt/mistral5/cache/nv
 
+# Last, so changing it does not repeat the install above.
+COPY --chmod=0755 entrypoint.sh /opt/mistral5/entrypoint.sh
 ENTRYPOINT ["/opt/mistral5/entrypoint.sh"]

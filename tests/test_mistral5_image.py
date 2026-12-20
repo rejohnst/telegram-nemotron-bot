@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 
@@ -76,6 +77,43 @@ class EntrypointTests(unittest.TestCase):
         _, env = variant_env("B", VLLM_ML5_ONLINE_INT4="1", VLLM_ML5_KEEP_ATTN="1")
         self.assertNotIn("VLLM_ML5_ONLINE_INT4", env)
         self.assertNotIn("VLLM_ML5_KEEP_ATTN", env)
+
+    def serve(self, **extra):
+        """Run the entrypoint with stub python3 (snapshot_download) and vllm."""
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        snapshot = work / "snapshot"
+        snapshot.mkdir()
+        (work / "python3").write_text(
+            f'#!/bin/sh\nprintf "%s\\n" "$@" > {work}/python-args\n'
+            f'echo progress-noise\necho {snapshot}\n')
+        (work / "vllm").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        for stub in ("python3", "vllm"):
+            (work / stub).chmod(0o755)
+        env = {"PATH": f"{work}:{os.environ['PATH']}",
+               "MISTRAL5_MODEL_REPO": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+               "MISTRAL5_MODEL_REVISION": "734979ee6f2e51b194a223139ce58b00f7a6dde2",
+               **extra}
+        result = subprocess.run(["bash", str(ENTRYPOINT), "--max-model-len", "524288"],
+                                env=env, capture_output=True, text=True)
+        python_args = (work / "python-args").read_text().splitlines() \
+            if (work / "python-args").exists() else []
+        return result, snapshot, python_args
+
+    def test_serves_the_downloaded_snapshot_path(self):
+        result, snapshot, python_args = self.serve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["serve", str(snapshot), "--max-model-len", "524288"])
+        self.assertEqual(python_args[0], "-I")
+        self.assertEqual(python_args[-2:], ["mistralai/NemoChonk-Nano-95B-A7B-Preview",
+                                            "734979ee6f2e51b194a223139ce58b00f7a6dde2"])
+
+    def test_revision_must_be_a_full_commit(self):
+        result, _, python_args = self.serve(MISTRAL5_MODEL_REVISION="main")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("40-character", result.stderr)
+        self.assertEqual(python_args, [])
 
     def test_unknown_variant_is_rejected(self):
         result, _ = variant_env("C")

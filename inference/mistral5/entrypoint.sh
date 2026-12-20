@@ -9,7 +9,7 @@
 #   A      As B with a BF16 lm_head.
 #   S2     Stock weights, MXFP8 trunk moved to b12x.
 #   stock  The checkpoint as published, the fork's own kernels (rollback).
-# Usage: entrypoint.sh <vllm serve arguments...> | entrypoint.sh --print-env
+# Usage: entrypoint.sh <vllm serve arguments, without the model> | entrypoint.sh --print-env
 set -euo pipefail
 
 variant=${MISTRAL5_VARIANT:-E32}
@@ -58,4 +58,22 @@ if [[ ${1:-} == --print-env ]]; then
 fi
 
 echo "Mistral 5 Nano: weight variant $variant" >&2
-exec vllm serve "$@"
+
+# The fork reads the checkpoint's safetensors headers from a local directory while
+# it builds the config, so a Hugging Face repo ID does not work: fetch the pinned
+# snapshot into HF_HOME first (a no-op once cached) and serve that path.
+repo=${MISTRAL5_MODEL_REPO:?MISTRAL5_MODEL_REPO is not set}
+revision=${MISTRAL5_MODEL_REVISION:?MISTRAL5_MODEL_REVISION is not set}
+if [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then
+  echo "MISTRAL5_MODEL_REVISION must be a full 40-character commit: $revision" >&2
+  exit 2
+fi
+echo "Fetching $repo@${revision:0:8} (the first start downloads about 63 GB)" >&2
+model_dir=$(python3 -I -c 'import sys
+from huggingface_hub import snapshot_download
+print(snapshot_download(sys.argv[1], revision=sys.argv[2]))' "$repo" "$revision" | tail -n 1)
+if [[ ! -d $model_dir ]]; then
+  echo "Snapshot download did not return a directory: $model_dir" >&2
+  exit 1
+fi
+exec vllm serve "$model_dir" "$@"

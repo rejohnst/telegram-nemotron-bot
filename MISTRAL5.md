@@ -133,6 +133,13 @@ Start the server and follow the log. The first start downloads the weights:
 ./compose-model "$MODEL_PRESET" -p telegram-bot logs --tail=100 -f nim
 ```
 
+The fork reads the checkpoint from a local directory, so the entrypoint first
+downloads the pinned snapshot into the `mistral5-cache` volume (`Fetching
+mistralai/NemoChonk-Nano-95B-A7B-Preview@734979ee`) and then starts vLLM on that
+path. Later starts find it cached. While the download runs the container is
+`starting` or `unhealthy`; Docker does not restart it for that, and the clients
+start once it is healthy.
+
 Look for `weight variant E32`, `HummingIndexedExperts`, `MISTRAL_SPARSE_MQA`
 and, for E32, `lm_head logits via INT4 W4A16 GEMM`. Use Ctrl+C to leave the logs.
 

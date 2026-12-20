@@ -17,15 +17,14 @@ services:
       HF_HOME: /opt/mistral5/cache/huggingface
       # Load-time weight variant: E32 (default), E, B, A, S2 or stock.
       MISTRAL5_VARIANT: ${MISTRAL5_VARIANT:-E32}
+      # The entrypoint downloads this snapshot and passes its local path to vLLM.
+      MISTRAL5_MODEL_REPO: mistralai/NemoChonk-Nano-95B-A7B-Preview
+      MISTRAL5_MODEL_REVISION: ${MISTRAL5_MODEL_REVISION:?Use model-presets/mistral-5-nano.env}
     volumes: !override
       - mistral5-cache:/opt/mistral5/cache
     shm_size: 16gb
+    # The model path is prepended by the entrypoint (see MISTRAL5_MODEL_REPO).
     command:
-      - mistralai/NemoChonk-Nano-95B-A7B-Preview
-      - --revision
-      - ${MISTRAL5_MODEL_REVISION:?Use model-presets/mistral-5-nano.env}
-      - --tokenizer-revision
-      - ${MISTRAL5_MODEL_REVISION:?Use model-presets/mistral-5-nano.env}
       - --served-model-name
       - mistral-5-nano
       - mistralai/NemoChonk-Nano-95B-A7B-Preview
