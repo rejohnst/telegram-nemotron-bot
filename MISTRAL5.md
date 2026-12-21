@@ -235,7 +235,12 @@ server; the image does not change:
 
 ## Hermes
 
-Keep the endpoint and placeholder credential from [HERMES.md](./HERMES.md):
+Keep the endpoint and placeholder credential from [HERMES.md](./HERMES.md).
+
+**Model ID.** Use `mistral-5-nano`. Unlike Inkling's two IDs (base model and
+LoRA), both IDs here are the same model with no adapter;
+`mistralai/NemoChonk-Nano-95B-A7B-Preview` exists only for clients that expect
+the Hugging Face name.
 
 ```bash
 hermes config set model.default mistral-5-nano
@@ -244,12 +249,19 @@ hermes -z "Reply exactly HERMES_OK"
 hermes gateway restart
 ```
 
-Hermes showed reasoning effort `medium` with Inkling. Mistral 5 rejects
-`medium`, so set Hermes' reasoning effort to `low` or `high` before use; a 400
-error naming `reasoning_effort` means it is still `medium`. Test a harmless tool
-call and a web search as well as ordinary chat. Hermes must read reasoning from
-`reasoning`, not only `reasoning_content`; if replies show the model's thinking
-or come back empty, report it here.
+**Reasoning effort.** Mistral 5 accepts only `low`, `high` and `max`; any other
+value, including the `medium` Hermes showed with Inkling, returns HTTP 400. Set
+Hermes' reasoning effort (shown in its banner) before use:
+
+| Effort | Use |
+|---|---|
+| `high` (recommended) | The model's default and the right setting for agent work: multi-step tool calls, web research, code changes. In validation it reasoned about 4× as much as `low` on a trivial question, a few seconds per turn at ~54 tok/s. |
+| `low` | Quick chat and simple lookups where latency matters most. It still reasons briefly: Mistral 5 cannot turn reasoning off. |
+| `max` | Occasional hard problems (debugging, planning, long analysis). Reasoning can run very long, and one review saw it reach a 32K-token budget, so do not make it the default. |
+
+Test a harmless tool call and a web search as well as ordinary chat. Hermes must
+read reasoning from `reasoning`, not only `reasoning_content`; if replies show
+the model's thinking or come back empty, report it here.
 
 ## Restart and rollback
 
