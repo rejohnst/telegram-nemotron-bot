@@ -76,7 +76,7 @@ services:
       # (49B "detailed thinking on/off") | "inkling" (reasoning_effort) | "none".
       - REASONING_STYLE=${REASONING_STYLE:-nemotron3}
       - REASONING_BUDGET=${REASONING_BUDGET:-}
-      # Inkling 2 effort used when /think is on (REASONING_STYLE=inkling).
+      # Effort used when /think is on (REASONING_STYLE=inkling or mistral).
       - REASONING_EFFORT=${REASONING_EFFORT:-high}
       - TEMPERATURE=${TEMPERATURE:-1.0}
       - TOP_P=${TOP_P:-0.95}

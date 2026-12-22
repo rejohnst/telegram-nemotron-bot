@@ -43,6 +43,10 @@ case "$backend" in
     exec docker compose --env-file .env --env-file "$preset" \
       -f docker-compose.yml -f docker-compose.inkling.yml "$@"
     ;;
+  vllm-mistral5)
+    exec docker compose --env-file .env --env-file "$preset" \
+      -f docker-compose.yml -f docker-compose.mistral5.yml "$@"
+    ;;
   *)
     echo "Unsupported INFERENCE_BACKEND in $preset: $backend" >&2
     exit 2

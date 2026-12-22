@@ -1,0 +1,74 @@
+# Used automatically by compose-model with mistral-5-nano.env.
+# Requires Docker Compose >=2.24.4 for !override. Reuse the nim service name,
+# network address and loopback port so existing clients keep their endpoint.
+#
+# Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on Mistral's vLLM fork, patched
+# for GB10; see MISTRAL5.md. One server, two IDs for the same model:
+#   mistral-5-nano                              short name (bot and Hermes)
+#   mistralai/NemoChonk-Nano-95B-A7B-Preview    the Hugging Face name
+# The checkpoint's own MTP head drafts 3 tokens per step.
+services:
+  nim:
+    image: telegram-nemotron-mistral5:16916ca8-tw340d87
+    build:
+      context: ./inference/mistral5
+    environment: !override
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /opt/mistral5/cache/huggingface
+      # Load-time weight variant: E32 (default), E, B, A, S2 or stock.
+      MISTRAL5_VARIANT: ${MISTRAL5_VARIANT:-E32}
+      # The entrypoint downloads this snapshot and passes its local path to vLLM.
+      MISTRAL5_MODEL_REPO: mistralai/NemoChonk-Nano-95B-A7B-Preview
+      MISTRAL5_MODEL_REVISION: ${MISTRAL5_MODEL_REVISION:?Use model-presets/mistral-5-nano.env}
+    volumes: !override
+      - mistral5-cache:/opt/mistral5/cache
+    shm_size: 16gb
+    # The model path is prepended by the entrypoint (see MISTRAL5_MODEL_REPO).
+    command:
+      - --served-model-name
+      - mistral-5-nano
+      - mistralai/NemoChonk-Nano-95B-A7B-Preview
+      - --tokenizer-mode
+      - mistral
+      - --config-format
+      - mistral
+      - --load-format
+      - mistral
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --tensor-parallel-size
+      - "1"
+      # Only 8 sparse-attention layers keep a per-token cache (fp8, one KV head);
+      # the linear-attention layers keep a fixed state per request. 512K costs a few
+      # GiB of KV cache; the model supports up to 1048576.
+      - --max-model-len
+      - ${MISTRAL5_MAX_MODEL_LEN:-524288}
+      - --max-num-seqs
+      - "4"
+      - --max-num-batched-tokens
+      - "8192"
+      # Unified memory: ~56-60 GiB of weights plus KV cache and activations. Leave
+      # headroom for the OS, Firecrawl and the other containers.
+      - --gpu-memory-utilization
+      - ${MISTRAL5_GPU_MEMORY_UTILIZATION:-0.7}
+      - --reasoning-parser
+      - mistral
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - mistral
+      # The vision encoder's precompiled FlashAttention needs a newer driver than 580.
+      - --mm-encoder-attn-backend
+      - TORCH_SDPA
+      - --speculative-config
+      - '{"method":"mtp","num_speculative_tokens":3}'
+      # Model card sampling. min_p is not an OpenAI parameter, so make it the
+      # server default; clients that send temperature or top_p still override those.
+      - --override-generation-config
+      - '{"temperature":1.0,"top_p":1.0,"min_p":0.005}'
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+
+volumes:
+  mistral5-cache:

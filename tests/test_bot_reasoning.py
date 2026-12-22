@@ -43,6 +43,32 @@ class InklingReasoningTests(unittest.TestCase):
         self.assertNotIn("reasoning_budget", body)
 
 
+class MistralReasoningTests(unittest.TestCase):
+    def test_off_sends_low_and_on_sends_high_by_default(self):
+        bot = load_bot(REASONING_STYLE="mistral")
+        self.assertEqual(bot.build_request_kwargs(False, "sys"),
+                         ("sys", {"reasoning_effort": "low"}))
+        self.assertEqual(bot.build_request_kwargs(True, "sys"),
+                         ("sys", {"reasoning_effort": "high"}))
+
+    def test_max_is_accepted_and_unsupported_values_fall_back_to_high(self):
+        bot = load_bot(REASONING_STYLE="mistral", REASONING_EFFORT="max")
+        self.assertEqual(bot.build_request_kwargs(True, "sys")[1], {"reasoning_effort": "max"})
+        for effort in ("medium", "none", "xhigh"):
+            with self.subTest(effort=effort):
+                bot = load_bot(REASONING_STYLE="mistral", REASONING_EFFORT=effort)
+                self.assertEqual(bot.build_request_kwargs(True, "sys")[1],
+                                 {"reasoning_effort": "high"})
+                self.assertEqual(bot.build_request_kwargs(False, "sys")[1],
+                                 {"reasoning_effort": "low"})
+
+    def test_no_chat_template_kwargs_or_budget(self):
+        bot = load_bot(REASONING_STYLE="mistral", REASONING_BUDGET="1024")
+        for on in (False, True):
+            _, body = bot.build_request_kwargs(on, "sys")
+            self.assertEqual(set(body), {"reasoning_effort"})
+
+
 class ExistingStylesTests(unittest.TestCase):
     def test_nemotron3_is_unchanged(self):
         bot = load_bot(REASONING_STYLE="nemotron3", REASONING_BUDGET="1024")

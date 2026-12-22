@@ -11,6 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 INKLING = "inkling-2-mini-hermes"
+MISTRAL5 = "mistral-5-nano"
 
 
 def backend(preset):
@@ -62,6 +63,15 @@ class WrapperTests(unittest.TestCase):
             "-f", "docker-compose.inkling.yml", "-p", "telegram-bot", "config",
         ])
 
+    def test_mistral5_selects_override_and_forwards_arguments(self):
+        result = self.invoke(MISTRAL5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "compose", "--env-file", ".env", "--env-file",
+            f"model-presets/{MISTRAL5}.env", "-f", "docker-compose.yml",
+            "-f", "docker-compose.mistral5.yml", "-p", "telegram-bot", "config",
+        ])
+
     def test_existing_presets_ignore_backend_in_root_env(self):
         self.assertGreater(len(NIM_PRESETS), 0)
         for preset in NIM_PRESETS:
@@ -71,6 +81,7 @@ class WrapperTests(unittest.TestCase):
                 self.assertIn("docker-compose.yml", result.stdout)
                 self.assertNotIn("docker-compose.bolt.yml", result.stdout)
                 self.assertNotIn("docker-compose.inkling.yml", result.stdout)
+                self.assertNotIn("docker-compose.mistral5.yml", result.stdout)
 
     def test_invalid_backend_is_rejected_without_executing_preset(self):
         (self.work / "model-presets" / "invalid.env").write_text(
@@ -182,6 +193,56 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(bot["MODEL_NAME"], base)
         self.assertEqual(bot["REASONING_STYLE"], "inkling")
         self.assertEqual(bot["REASONING_EFFORT"], "high")
+        self.assertEqual(bot["MAX_TOKENS"], "16384")
+        self.assertEqual(services["bot"]["volumes"][0]["source"], "bot-data")
+        self.assertEqual(services["open-webui"]["volumes"][0]["source"], "openwebui-data")
+        for name in ["bot", "open-webui"]:
+            self.assertEqual(services[name]["depends_on"]["nim"]["condition"],
+                             "service_healthy")
+
+    def test_mistral5_replaces_runtime_but_preserves_clients_and_data(self):
+        config = self.config(MISTRAL5, "docker-compose.mistral5.yml")
+        services = config["services"]
+        nim = services["nim"]
+        repo = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+        revision = "734979ee6f2e51b194a223139ce58b00f7a6dde2"
+        self.assertEqual(nim["environment"], {
+            "HF_TOKEN": "", "HF_HOME": "/opt/mistral5/cache/huggingface",
+            "MISTRAL5_VARIANT": "E32", "MISTRAL5_MODEL_REPO": repo,
+            "MISTRAL5_MODEL_REVISION": revision})
+        self.assertEqual([v["source"] for v in nim["volumes"]], ["mistral5-cache"])
+        self.assertEqual(nim["ports"][0]["host_ip"], "127.0.0.1")
+        self.assertEqual(len(nim["ports"]), 1)
+        self.assertEqual(nim["restart"], "always")
+        self.assertIn("/health", nim["healthcheck"]["test"][-1])
+        self.assertTrue(nim["build"]["context"].endswith("inference/mistral5"))
+
+        args = nim["command"]
+        value = lambda flag: args[args.index(flag) + 1]
+        # The entrypoint prepends the local snapshot path; the fork needs a directory.
+        self.assertEqual(args[0], "--served-model-name")
+        self.assertNotIn(repo, args[:1])
+        self.assertNotIn("--revision", args)
+        names = args.index("--served-model-name")
+        self.assertEqual(args[names + 1:names + 3], ["mistral-5-nano", repo])
+        for flag in ("--tokenizer-mode", "--config-format", "--load-format",
+                     "--reasoning-parser", "--tool-call-parser"):
+            self.assertEqual(value(flag), "mistral")
+        self.assertIn("--enable-auto-tool-choice", args)
+        self.assertEqual(json.loads(value("--speculative-config")),
+                         {"method": "mtp", "num_speculative_tokens": 3})
+        self.assertEqual(json.loads(value("--override-generation-config")),
+                         {"temperature": 1.0, "top_p": 1.0, "min_p": 0.005})
+        self.assertEqual(value("--max-model-len"), "524288")
+        self.assertEqual(value("--gpu-memory-utilization"), "0.7")
+        self.assertEqual(value("--mm-encoder-attn-backend"), "TORCH_SDPA")
+        self.assertNotIn("--trust-remote-code", args)
+
+        bot = services["bot"]["environment"]
+        self.assertEqual(bot["MODEL_NAME"], "mistral-5-nano")
+        self.assertEqual(bot["REASONING_STYLE"], "mistral")
+        self.assertEqual(bot["REASONING_EFFORT"], "high")
+        self.assertEqual(bot["TOP_P"], "1.0")
         self.assertEqual(bot["MAX_TOKENS"], "16384")
         self.assertEqual(services["bot"]["volumes"][0]["source"], "bot-data")
         self.assertEqual(services["open-webui"]["volumes"][0]["source"], "openwebui-data")

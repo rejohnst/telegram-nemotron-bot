@@ -1,0 +1,22 @@
+Third-party material in inference/mistral5/
+
+patches/all_patches.diff
+  From tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark at commit
+  340d87d68cd44bc9f7c4ee44d89de993028b1b9a (patches/all_patches.diff, unmodified,
+  sha256 4bca1f46d25c94cf0184e0c9f4a4a0bf7b9225fc42ab62b6fdb65b422324dec4).
+  Copyright 2026 Tech2wild. Licensed under the Apache License, Version 2.0.
+  It modifies Mistral's vLLM fork, https://github.com/mistral/Mistral5-NemoChonk-Preview
+  (commit 16916ca8d880553d3fa46e40715654c1b6d2f2c3), which is also Apache-2.0, and
+  contains short excerpts of that code as diff context.
+
+constraints.txt, and the install steps in Dockerfile
+  From leo-dcfa/mistral5-nano-vllm-spark at commit
+  1a2dd73b6f3ddc757acbc8981accbf187e4d3004 (image/constraints.txt unmodified;
+  image/Dockerfile adapted). Licensed under the Apache License, Version 2.0.
+
+The variant settings in entrypoint.sh follow scripts/start.sh in the tonyd2wild
+repository above.
+
+None of this is affiliated with or endorsed by Mistral AI, NVIDIA or the vLLM
+project. The model weights are not included; they are downloaded at first start and
+are governed by the Mistral 5 Ecosystem Open-Weight License.
